@@ -1,10 +1,11 @@
 import { getAttemptDetail, getHealth, getLatestAttempts, getReadiness } from "./api.mjs";
 import { HEALTH_CHECK_INTERVAL_MS } from "./config.mjs";
-import { DashboardStore } from "./state.mjs";
+import { DashboardStore, formatScoreRatio, ServerElapsedClock } from "./state.mjs";
 import { MonitorSocket } from "./websocket.mjs";
 
 const $ = (id) => document.getElementById(id);
 const store = new DashboardStore(render);
+const elapsedClock = new ServerElapsedClock();
 const numberFormat = new Intl.NumberFormat("es-MX", { maximumFractionDigits: 2 });
 const dateTimeFormat = new Intl.DateTimeFormat("es-MX", { dateStyle: "medium", timeStyle: "medium" });
 const shortDateTimeFormat = new Intl.DateTimeFormat("es-MX", { dateStyle: "short", timeStyle: "short" });
@@ -98,6 +99,7 @@ function renderMessage(state) {
 function renderAttempt(state) {
   const summary = state.summary;
   const selected = state.selectedAttemptId;
+  elapsedClock.sync(summary, selected, performance.now());
   const latestId = state.attempts[0]?.id_intento;
   const isLatest = selected !== null && String(selected) === String(latestId);
   setText("attempt-id", selected === null ? "ID —" : `ID ${selected}`);
@@ -133,11 +135,7 @@ function renderAttempt(state) {
   const errors = asNumber(summary.errores);
   const total = asNumber(summary.total_objetos, 20);
   const precision = asNumber(summary.precision_pct, 0);
-  const elapsedFromServer = asNumber(summary.tiempo_transcurrido_ms);
-  const startedAt = timestamp(summary.fecha_hora_inicio);
-  const elapsed = summary.estado === "EN_CURSO" && startedAt
-    ? Math.max(0, Date.now() - startedAt.getTime())
-    : elapsedFromServer;
+  const elapsed = elapsedClock.elapsedFor(summary, performance.now());
   const percent = asNumber(summary.progreso, hits !== null && total ? (100 * hits) / total : 0);
   const safePercent = Math.max(0, Math.min(100, percent ?? 0));
   setText("metric-hits", hits === null ? "—" : numberFormat.format(hits));
@@ -215,13 +213,10 @@ function renderHistory(state) {
     idCell.append(button);
     tr.append(idCell);
     tr.append(cell(localDate(attempt.fecha_hora_inicio, shortDateTimeFormat)));
-    tr.append(cell(`${showNumber(attempt.aciertos)} / ${showNumber(attempt.total_objetos, 20)}`));
+    tr.append(cell(formatScoreRatio(attempt.aciertos, attempt.total_objetos, (value) => numberFormat.format(value))));
     tr.append(cell(showNumber(attempt.errores)));
     tr.append(cell(`${numberFormat.format(asNumber(attempt.precision_pct, 0))}%`));
-    const attemptStart = timestamp(attempt.fecha_hora_inicio);
-    const attemptDuration = attempt.estado === "EN_CURSO" && attemptStart
-      ? Math.max(0, Date.now() - attemptStart.getTime())
-      : attempt.tiempo_transcurrido_ms;
+    const attemptDuration = elapsedClock.elapsedFor(attempt, performance.now());
     tr.append(cell(durationLabel(attemptDuration)));
     const statusCell = document.createElement("td");
     statusCell.append(stateBadge(attempt.estado));

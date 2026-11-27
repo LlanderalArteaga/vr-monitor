@@ -10,6 +10,60 @@ export const EVENT_TYPES = new Set([
 
 const asId = (value) => (value === null || value === undefined ? null : String(value));
 
+function finiteNumber(value) {
+  if (value === null || value === undefined || value === "") return null;
+  const number = Number(value);
+  return Number.isFinite(number) ? number : null;
+}
+
+export function formatScoreRatio(hits, total, format = (value) => String(value)) {
+  const hitCount = finiteNumber(hits);
+  const totalCount = finiteNumber(total);
+  if (hitCount === null || totalCount === null) return "—";
+  return `${format(hitCount)} / ${format(totalCount)}`;
+}
+
+/**
+ * Interpolates the server-reported elapsed time with the monotonic browser clock.
+ * Only the selected active attempt advances locally; all other values remain
+ * anchored to their latest server response.
+ */
+export class ServerElapsedClock {
+  constructor() {
+    this.attemptId = null;
+    this.summary = null;
+    this.elapsedAtSync = null;
+    this.statusAtSync = null;
+    this.monotonicAtSync = null;
+  }
+
+  sync(summary, selectedAttemptId, monotonicNow) {
+    const selectedId = asId(selectedAttemptId);
+    const elapsed = finiteNumber(summary?.tiempo_transcurrido_ms);
+    const status = summary?.estado ?? null;
+    if (summary === this.summary && selectedId === this.attemptId
+      && elapsed === this.elapsedAtSync && status === this.statusAtSync) return;
+    this.summary = summary ?? null;
+    this.attemptId = selectedId;
+    this.elapsedAtSync = elapsed;
+    this.statusAtSync = status;
+    this.monotonicAtSync = Number.isFinite(monotonicNow) ? monotonicNow : null;
+  }
+
+  elapsedFor(attempt, monotonicNow) {
+    const serverElapsed = finiteNumber(attempt?.tiempo_transcurrido_ms);
+    const attemptId = asId(attempt?.id_intento);
+    if (attempt?.estado !== "EN_CURSO" || this.statusAtSync !== "EN_CURSO"
+      || attemptId === null || attemptId !== this.attemptId) {
+      return serverElapsed;
+    }
+    if (this.elapsedAtSync === null || this.monotonicAtSync === null || !Number.isFinite(monotonicNow)) {
+      return serverElapsed;
+    }
+    return this.elapsedAtSync + Math.max(0, monotonicNow - this.monotonicAtSync);
+  }
+}
+
 export function compareAttemptsDescending(a, b) {
   const timeA = Date.parse(a?.fecha_hora_inicio ?? "") || 0;
   const timeB = Date.parse(b?.fecha_hora_inicio ?? "") || 0;

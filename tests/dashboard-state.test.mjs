@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { DashboardStore, normalizeAttempts } from "../state.mjs";
+import { DashboardStore, formatScoreRatio, normalizeAttempts, ServerElapsedClock } from "../state.mjs";
 
 const summary = (id, status = "EN_CURSO") => ({
   id_intento: id,
@@ -35,6 +35,55 @@ function snapshot(sequence = 10) {
     ultimos_intentos: [summary(2), summary(1, "CANCELADO")],
   };
 }
+
+test("el formato de aciertos usa el total real y separa correctamente los valores", () => {
+  assert.equal(formatScoreRatio(15, 20), "15 / 20");
+  assert.equal(formatScoreRatio(20, 20), "20 / 20");
+  assert.equal(formatScoreRatio(8, 20), "8 / 20");
+  assert.equal(formatScoreRatio(15, null), "—");
+});
+
+test("el cronómetro activo seleccionado avanza desde el tiempo confirmado por servidor", () => {
+  const clock = new ServerElapsedClock();
+  const selected = summary(10);
+  selected.tiempo_transcurrido_ms = 125_000;
+  clock.sync(selected, 10, 50_000);
+  assert.equal(clock.elapsedFor(selected, 53_250), 128_250);
+});
+
+test("el cronómetro no avanza para intentos activos no seleccionados", () => {
+  const clock = new ServerElapsedClock();
+  const selected = summary(10);
+  const other = { ...summary(9), tiempo_transcurrido_ms: 42_000 };
+  clock.sync(selected, 10, 50_000);
+  assert.equal(clock.elapsedFor(other, 90_000), 42_000);
+});
+
+test("el cronómetro se detiene al finalizar o cancelar y usa el tiempo del servidor", () => {
+  const clock = new ServerElapsedClock();
+  const selected = summary(10, "FINALIZADO");
+  selected.tiempo_transcurrido_ms = 340_000;
+  clock.sync(selected, 10, 50_000);
+  assert.equal(clock.elapsedFor(selected, 80_000), 340_000);
+
+  const cancelled = { ...selected, estado: "CANCELADO", tiempo_transcurrido_ms: 87_654 };
+  clock.sync(cancelled, 10, 80_000);
+  assert.equal(clock.elapsedFor(cancelled, 180_000), 87_654);
+
+  const staleHistoryRow = { ...cancelled, estado: "EN_CURSO", tiempo_transcurrido_ms: 80_000 };
+  assert.equal(clock.elapsedFor(staleHistoryRow, 180_000), 80_000);
+});
+
+test("un nuevo dato del servidor resincroniza el cronómetro sin límites artificiales", () => {
+  const clock = new ServerElapsedClock();
+  const first = { ...summary(10), tiempo_transcurrido_ms: 10_000 };
+  clock.sync(first, 10, 1_000);
+  assert.equal(clock.elapsedFor(first, 3_000), 12_000);
+
+  const refreshed = { ...first, tiempo_transcurrido_ms: 9_000_000 };
+  clock.sync(refreshed, 10, 3_000);
+  assert.equal(clock.elapsedFor(refreshed, 5_000), 9_002_000);
+});
 
 test("snapshot selecciona el intento más reciente y normaliza los cuatro contenedores", () => {
   const store = new DashboardStore();
