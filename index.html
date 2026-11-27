@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#0b1b33">
+    <meta name="description" content="Panel de monitoreo remoto en tiempo real de la práctica 3.3.">
+    <title>Monitor remoto · Práctica 3.3</title>
+    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.9/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-yEPZ7jP9S0QKiUQ0m3jjsO4ProIW7wvR9gXkI7JOGa2XVsw53Yke2bsdkBbjmmiX" crossorigin="anonymous">
+    <link href="./styles.css" rel="stylesheet">
+    <script type="module" src="./app.mjs"></script>
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="container-xxl d-flex align-items-center justify-content-between gap-3 py-3">
+        <a class="brand" href="./" aria-label="Inicio del monitor remoto">
+          <span class="brand-mark" aria-hidden="true">VR</span>
+          <span><strong>Monitor remoto</strong><small>Práctica 3.3 · Aula virtual</small></span>
+        </a>
+        <span class="readonly-label"><span aria-hidden="true">◉</span> Solo lectura</span>
+      </div>
+    </header>
+
+    <main class="container-xxl py-4 py-lg-5">
+      <section class="hero-panel mb-4" aria-labelledby="page-title">
+        <div class="hero-copy">
+          <p class="eyebrow">MONITOREO EN TIEMPO REAL</p>
+          <h1 id="page-title">Estado de la experiencia</h1>
+          <p class="hero-description">Seguimiento de clasificaciones confirmadas por el servidor.</p>
+          <div class="attempt-context" id="attempt-context">Esperando datos del backend…</div>
+        </div>
+        <div class="connection-grid" aria-label="Disponibilidad de servicios">
+          <div class="connection-item"><span class="status-dot" id="api-dot"></span><span><small>API REST</small><strong id="api-status">Comprobando</strong></span></div>
+          <div class="connection-item"><span class="status-dot" id="db-dot"></span><span><small>Base de datos</small><strong id="db-status">Comprobando</strong></span></div>
+          <div class="connection-item"><span class="status-dot" id="ws-dot"></span><span><small>WebSocket WSS</small><strong id="ws-status">Conectando</strong></span></div>
+        </div>
+        <div class="activity-status"><span class="activity-pulse" aria-hidden="true"></span><span><small>Última actividad VR</small><strong id="activity-status">Sin eventos recibidos</strong></span></div>
+      </section>
+
+      <div class="alert dashboard-alert" id="dashboard-message" role="status" aria-live="polite">Conectando con los servicios…</div>
+
+      <section class="metrics-grid mb-4" aria-label="Indicadores del intento">
+        <article class="metric-card score-card">
+          <div class="metric-top"><span class="metric-icon icon-score" aria-hidden="true">✓</span><span class="metric-label">Aciertos</span></div>
+          <div class="metric-value"><span id="metric-hits">—</span><span class="metric-total"> / 20</span></div>
+          <div class="progress metric-progress" role="progressbar" aria-label="Progreso global" aria-valuemin="0" aria-valuemax="20" aria-valuenow="0"><div class="progress-bar" id="global-progress"></div></div>
+          <small class="metric-foot" id="global-progress-label">Sin intento activo</small>
+        </article>
+        <article class="metric-card error-card">
+          <div class="metric-top"><span class="metric-icon icon-error" aria-hidden="true">!</span><span class="metric-label">Errores</span></div>
+          <div class="metric-value" id="metric-errors">—</div>
+          <small class="metric-foot">Clasificaciones incorrectas</small>
+        </article>
+        <article class="metric-card precision-card">
+          <div class="metric-top"><span class="metric-icon icon-precision" aria-hidden="true">%</span><span class="metric-label">Precisión</span></div>
+          <div class="metric-value" id="metric-precision">—</div>
+          <small class="metric-foot">Aciertos sobre eventos recibidos</small>
+        </article>
+        <article class="metric-card time-card">
+          <div class="metric-top"><span class="metric-icon icon-time" aria-hidden="true">◷</span><span class="metric-label">Tiempo transcurrido</span></div>
+          <div class="metric-value metric-time" id="metric-time">—</div>
+          <small class="metric-foot">Reloj local solo mientras está en curso</small>
+        </article>
+      </section>
+
+      <section class="section-panel mb-4" aria-labelledby="attempt-heading">
+        <div class="section-heading">
+          <div><p class="eyebrow">SESIÓN</p><h2 id="attempt-heading">Intento seleccionado</h2></div>
+          <div class="attempt-meta">
+            <span class="attempt-id" id="attempt-id">ID —</span>
+            <span class="state-badge state-unknown" id="attempt-state">Sin datos</span>
+          </div>
+        </div>
+        <div class="attempt-subline">
+          <span>Inicio: <strong id="attempt-start">—</strong></span>
+          <span>Fin: <strong id="attempt-finish">Pendiente</strong></span>
+          <span id="latest-note" class="latest-note"></span>
+          <button class="btn btn-sm btn-outline-primary d-none" id="follow-latest" type="button">Volver al más reciente</button>
+        </div>
+      </section>
+
+      <section class="mb-4" aria-labelledby="containers-heading">
+        <div class="section-title-row"><div><p class="eyebrow">CLASIFICACIÓN</p><h2 id="containers-heading">Progreso por contenedor</h2></div><span class="section-caption">5 figuras por categoría</span></div>
+        <div class="containers-grid" id="containers-grid" aria-live="polite">
+          <article class="container-card container-sphere"><span class="shape-symbol" aria-hidden="true">●</span><h3>Esferas</h3><p class="container-count">— / 5 aciertos</p><div class="progress" role="progressbar" aria-label="Progreso de esferas" aria-valuemin="0" aria-valuemax="5" aria-valuenow="0"><div class="progress-bar"></div></div><p class="container-errors">Errores: —</p><p class="container-finish">Tiempo de finalización: Pendiente</p></article>
+          <article class="container-card container-cube"><span class="shape-symbol" aria-hidden="true">■</span><h3>Cubos</h3><p class="container-count">— / 5 aciertos</p><div class="progress" role="progressbar" aria-label="Progreso de cubos" aria-valuemin="0" aria-valuemax="5" aria-valuenow="0"><div class="progress-bar"></div></div><p class="container-errors">Errores: —</p><p class="container-finish">Tiempo de finalización: Pendiente</p></article>
+          <article class="container-card container-pyramid"><span class="shape-symbol" aria-hidden="true">▲</span><h3>Pirámides</h3><p class="container-count">— / 5 aciertos</p><div class="progress" role="progressbar" aria-label="Progreso de pirámides" aria-valuemin="0" aria-valuemax="5" aria-valuenow="0"><div class="progress-bar"></div></div><p class="container-errors">Errores: —</p><p class="container-finish">Tiempo de finalización: Pendiente</p></article>
+          <article class="container-card container-hex"><span class="shape-symbol" aria-hidden="true">⬡</span><h3>Prismas hexagonales</h3><p class="container-count">— / 5 aciertos</p><div class="progress" role="progressbar" aria-label="Progreso de prismas hexagonales" aria-valuemin="0" aria-valuemax="5" aria-valuenow="0"><div class="progress-bar"></div></div><p class="container-errors">Errores: —</p><p class="container-finish">Tiempo de finalización: Pendiente</p></article>
+        </div>
+      </section>
+
+      <section class="section-panel mb-4" aria-labelledby="history-heading">
+        <div class="section-heading"><div><p class="eyebrow">PERSISTENCIA EN RDS</p><h2 id="history-heading">Últimos diez intentos</h2></div><span class="section-caption" id="history-count">Cargando histórico…</span></div>
+        <div class="table-responsive">
+          <table class="table align-middle history-table mb-0">
+            <caption class="visually-hidden">Histórico de los últimos diez intentos, ordenados por fecha de inicio e identificador.</caption>
+            <thead><tr><th scope="col">Intento</th><th scope="col">Inicio local</th><th scope="col">Aciertos</th><th scope="col">Errores</th><th scope="col">Precisión</th><th scope="col">Duración</th><th scope="col">Estado</th><th scope="col"><span class="visually-hidden">Acción</span></th></tr></thead>
+            <tbody id="history-body"><tr><td colspan="8" class="table-state">Consultando la API…</td></tr></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="section-panel" aria-labelledby="events-heading">
+        <div class="section-heading"><div><p class="eyebrow">DETALLE</p><h2 id="events-heading">Eventos de clasificación</h2></div><span class="section-caption" id="events-caption">Selecciona un intento para consultar sus eventos</span></div>
+        <div class="table-responsive">
+          <table class="table align-middle events-table mb-0">
+            <caption class="visually-hidden">Eventos confirmados para el intento seleccionado.</caption>
+            <thead><tr><th scope="col">Fecha y hora</th><th scope="col">Objeto</th><th scope="col">Tipo</th><th scope="col">Contenedor</th><th scope="col">Resultado</th><th scope="col">Tiempo desde inicio</th></tr></thead>
+            <tbody id="events-body"><tr><td colspan="6" class="table-state">Aún no hay datos.</td></tr></tbody>
+          </table>
+        </div>
+      </section>
+
+      <footer class="dashboard-footer"><span>Los datos se consultan desde la API y se confirman en MySQL.</span><span>Último latido WSS: <strong id="heartbeat-time">Pendiente</strong></span></footer>
+    </main>
+  </body>
+</html>
