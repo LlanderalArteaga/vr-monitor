@@ -43,42 +43,20 @@ node --test tests/*.test.mjs
 
 Verifican snapshots, heartbeat, secuencias duplicadas/antiguas y reiniciadas al reconectar, deduplicación de eventos, orden/límite del histórico, prioridad WSS sobre una respuesta REST tardía y ciclo de reconexión. No simulan ni afirman disponibilidad real de AWS.
 
-## Publicación manual en GitHub Pages
+## Publicación existente y cambios futuros
 
-El repositorio local `vr-monitor` ya existe. No ejecutes `git init`. Cuando vayas a publicar:
+El sitio ya está publicado en <https://llanderalarteaga.github.io/vr-monitor/>. Para un cambio posterior, trabaja en el repositorio existente de `LlanderalArteaga`, confirma el remoto configurado, revisa `git status`, ejecuta `node --test tests/*.test.mjs`, inspecciona el diff y publica mediante el flujo de GitHub Pages ya configurado. No crees un repositorio duplicado ni agregues secretos.
 
-1. Crea en la organización `LlanderalArteaga` un repositorio público vacío llamado `vr-monitor`, sin generar README, licencia ni `.gitignore` desde GitHub.
-2. En esta carpeta comprueba la rama y el estado local. Agrega el remoto solo si no hay uno configurado:
+## Validación confirmada
 
-   ```powershell
-   git branch --show-current
-   git remote -v
-   git remote add origin https://github.com/LlanderalArteaga/vr-monitor.git
-   git status --short
-   ```
+El usuario confirmó que API y RDS estuvieron disponibles, WSS conectó y el dashboard recibió cambios en tiempo real desde el aula. La tabla histórica y los eventos se contrastaron con información real.
 
-   Si `origin` ya existe, no lo dupliques; comprueba que apunte al repositorio correcto. Revisa que no haya `.env`, tokens ni claves antes del commit.
+### Prueba de desconexión y recuperación de red aprobada
 
-3. Guarda los archivos de esta fase en un commit local. Después publica la rama que indique `git branch --show-current`:
+El usuario desconectó Internet en la computadora mientras el dashboard de GitHub Pages permanecía abierto. API REST y base de datos mostraron «No disponible», y WSS «Sin red». Al restaurar Internet, WSS indicó temporalmente «Reconectando» en naranja y después los tres indicadores volvieron automáticamente a verde, sin recargar la página.
 
-   ```powershell
-   git add .gitignore .nojekyll README.md index.html config.mjs api.mjs state.mjs websocket.mjs app.mjs styles.css tests
-   git commit -m "Implement remote monitoring dashboard"
-   git push -u origin NOMBRE_DE_RAMA
-   ```
+Chrome DevTools confirmó una nueva conexión WebSocket con HTTP 101. Después de reconectar, las consultas GET `health`, `ready`, `ultimos`, `dashboard` y `eventos` respondieron HTTP 200; el histórico del intento #15 se conservó. Queda aprobada la detección de pérdida de conexión, la reconexión automática WSS y la recuperación de datos mediante REST. Esta es evidencia confirmada por el usuario, no una prueba ejecutada desde este entorno.
 
-4. En GitHub abre **Settings → Pages**. Elige **Deploy from a branch**, selecciona `main` y la carpeta `/(root)`, y guarda. Si el repositorio usa otra rama publicada, selecciona esa rama.
-5. Cuando Pages indique el sitio listo, abre `https://llanderalarteaga.github.io/vr-monitor/`. Los recursos locales usan rutas relativas (`./`), por lo que funcionan bajo el prefijo `/vr-monitor/`.
+La validación final reflejó el intento #14 `FINALIZADO` (20 aciertos, 1 error, 95.24%, 06:20, 21 eventos) y el intento #15 `CANCELADO` (2 aciertos, 0 errores, 100%, 00:40, 2 eventos). El usuario confirmó persistencia al recargar y verificación en MySQL Workbench/procedimientos almacenados. Se usó el emulador WebXR de Chrome; esto no confirma una prueba con Meta Quest 3 físico.
 
-No se realizó commit, push ni despliegue durante esta fase.
-
-## Comprobación posterior a publicación
-
-Abre DevTools → **Network** y verifica:
-
-1. `GET https://vr-proxy-five.vercel.app/api/health` y `/ready` responden 200; la interfaz muestra API y base de datos disponibles.
-2. `wss://vr-practica33.duckdns.org/ws/monitor` establece conexión y entrega primero `snapshot`; después llegan `heartbeat` y, durante cambios confirmados, los eventos del backend.
-3. En `https://vr-proxy-five.vercel.app/api/intentos/ultimos` se ven los últimos registros; al seleccionar una fila se consultan `/api/intentos/{id}/dashboard` y `/api/intentos/{id}/eventos`.
-4. El histórico y los indicadores cambian sin recargar la página. Si no existen intentos o eventos, se muestra un estado vacío en vez de inventar datos.
-
-Las pruebas del propietario informadas el 27 de noviembre de 2026 confirman el proxy, CORS preflight/GET, `no-store`, `X-Vercel-Cache: MISS` y origen permitido. Esos resultados son antecedentes de infraestructura; no son una prueba de este dashboard publicado, que aún no existe.
+La API REST usa `https://vr-proxy-five.vercel.app/api`; el WSS se conecta directamente a `wss://vr-practica33.duckdns.org/ws/monitor`, nunca a Vercel. Salud/readiness están en `https://vr-practica33.duckdns.org/api/health` y `/api/ready`. La validación en hardware Meta Quest 3 sigue pendiente.
